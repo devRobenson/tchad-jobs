@@ -1,0 +1,7 @@
+node_modules/
+dist/
+npm-debug.log*
+server/data/applications.json
+server/data/*.sqlite
+server/data/*.sqlite-*
+.env
