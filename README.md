@@ -47,7 +47,7 @@ Les comptes, sessions, candidatures et offres sont conservés dans `server/data/
 
 ## Déploiement
 
-1. Créez un fichier `.env` à partir de `.env.example` et renseignez `APP_URL`, `APP_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, les paramètres SMTP et, si nécessaire, `TRUST_PROXY=1`.
+1. Créez un fichier `.env` à partir de `.env.example` et renseignez `APP_URL`, `APP_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, les paramètres d'e-mail (`BREVO_API_KEY` et `SMTP_FROM`, ou les paramètres SMTP) et, si nécessaire, `TRUST_PROXY=1`.
 2. Compilez l'application avec `npm run build`.
 3. Montez un disque persistant sur `server/data` ou configurez `DATABASE_PATH` vers ce disque.
 4. Lancez `npm start` derrière un reverse proxy HTTPS.
