@@ -14,7 +14,7 @@ import authRouter, {
 } from "./auth.js";
 import adminRouter from "./admin.js";
 import { database } from "./database.js";
-import { isProduction } from "./mailer.js";
+import { isProduction } from "./config.js";
 import { notifyCompanyFollowers } from "./notifications.js";
 import { cleanText } from "./request-validation.js";
 

@@ -13,12 +13,12 @@ Plateforme de mise en relation entre candidats et employeurs au Tchad, construit
 - Notifications en application aux abonnés lorsqu'une entreprise suivie publie une offre ou une actualité.
 - Accès administrateur dédié, créé à partir de la configuration serveur.
 - Connexion par e-mail, création de profil candidat/recruteur et âge minimum vérifié côté serveur.
-- Récupération du compte par e-mail vérifié ou code de secours à usage unique.
+- Récupération du compte par code de secours à usage unique.
 - Paramètres de profil, changement de mot de passe et renouvellement des codes de secours.
 - Sessions sécurisées et stockage SQLite local.
 - Profils candidats avec compétences, photo et suivi des candidatures.
 - Classement des candidatures par correspondance de compétences.
-- Message de recrutement dans le suivi candidat et notification par e-mail si SMTP est configuré.
+- Message de recrutement dans le suivi candidat.
 - Interface en français, thèmes et navigation responsive.
 - Les données de démonstration d'offres ont été supprimées : seules les offres publiées par les recruteurs sont affichées.
 
@@ -34,7 +34,7 @@ L'API Express écoute sur http://127.0.0.1:3001.
 
 Sous Windows, double-cliquez sur `Ouvrir-SiaSia.bat` pour installer les dépendances si nécessaire, démarrer l'application et l'ouvrir dans le navigateur. Ne double-cliquez pas directement sur `index.html` : l'application nécessite Vite et l'API Express.
 
-En développement, SiaSia affiche les liens de vérification et de récupération directement dans l'interface. Pour initialiser l'administrateur, renseignez `ADMIN_EMAIL` et un `ADMIN_PASSWORD` robuste (12 caractères minimum et trois catégories de caractères) dans `.env`. L'inscription publique ne permet pas de créer un rôle administrateur.
+Pour initialiser l'administrateur, renseignez `ADMIN_EMAIL` et un `ADMIN_PASSWORD` robuste (12 caractères minimum et trois catégories de caractères) dans `.env`. L'inscription publique ne permet pas de créer un rôle administrateur.
 
 Pour compiler le front-end puis lancer l'application avec Express :
 
@@ -47,7 +47,7 @@ Les comptes, sessions, candidatures et offres sont conservés dans `server/data/
 
 ## Déploiement
 
-1. Créez un fichier `.env` à partir de `.env.example` et renseignez `APP_URL`, `APP_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, les paramètres d'e-mail (`BREVO_API_KEY` et `SMTP_FROM`, ou les paramètres SMTP) et, si nécessaire, `TRUST_PROXY=1`.
+1. Créez un fichier `.env` à partir de `.env.example` et renseignez `APP_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` et, si nécessaire, `TRUST_PROXY=1`.
 2. Compilez l'application avec `npm run build`.
 3. Montez un disque persistant sur `server/data` ou configurez `DATABASE_PATH` vers ce disque.
 4. Lancez `npm start` derrière un reverse proxy HTTPS.

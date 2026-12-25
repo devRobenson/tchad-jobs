@@ -19,8 +19,6 @@ import RecruiterApplicationsPage from "./pages/RecruiterApplicationsPage.jsx";
 import RecruiterPage from "./pages/RecruiterPage.jsx";
 import RecoveryPage from "./pages/RecoveryPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
-import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
-import VerifyEmailPage from "./pages/VerifyEmailPage.jsx";
 
 function AuthLoading() {
   return <main className="auth-loading" aria-live="polite">Vérification sécurisée de votre session…</main>;
@@ -102,8 +100,6 @@ function ApplicationRoutes() {
       <Route path="/connexion" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/inscription" element={<GuestRoute><RegisterPage /></GuestRoute>} />
       <Route path="/recuperer" element={<GuestRoute><RecoveryPage /></GuestRoute>} />
-      <Route path="/reinitialiser" element={<GuestRoute><ResetPasswordPage /></GuestRoute>} />
-      <Route path="/verifier-email" element={<GuestRoute><VerifyEmailPage /></GuestRoute>} />
       <Route path="/*" element={<ProtectedApplication />} />
     </Routes>
   );

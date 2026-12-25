@@ -24,7 +24,7 @@ export default function AboutPage() {
           <div className="value-card"><h3>Simple à utiliser</h3><p>Une expérience claire pour chercher, découvrir et publier une offre.</p></div>
         </div>
       </section>
-      <section className="about-demo page-wrap"><Icon name="spark" size={20} /><p><strong>Des offres publiées par les recruteurs.</strong> Les candidatures sont consultables par l'entreprise qui a publié l'offre. Quand un dossier est retenu, le candidat reçoit un message dans son espace et un e-mail si le serveur de messagerie est configuré.</p></section>
+      <section className="about-demo page-wrap"><Icon name="spark" size={20} /><p><strong>Des offres publiées par les recruteurs.</strong> Les candidatures sont consultables par l'entreprise qui a publié l'offre. Quand un dossier est retenu, le candidat reçoit un message dans son espace.</p></section>
     </div>
   );
 }

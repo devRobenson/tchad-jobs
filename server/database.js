@@ -180,6 +180,9 @@ database.exec(`
   CREATE INDEX IF NOT EXISTS job_reports_status_created_idx ON job_reports(status, created_at);
 `);
 
+// Plus de vérification par e-mail : les comptes restés en attente deviennent actifs.
+database.exec("UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL");
+
 database.prepare("DELETE FROM jobs WHERE id IN ('job-001', 'job-002', 'job-003', 'job-004', 'job-005', 'job-006')").run();
 
 const jobCount = database.prepare("SELECT COUNT(*) AS count FROM jobs").get().count;

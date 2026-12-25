@@ -80,7 +80,7 @@ export default function RecruiterPage({ onSubmit }) {
             {error && <p className="form-error" role="alert">{error}</p>}
             {success && <p className="auth-info" role="status">{success}</p>}
             <button className="button button-primary form-submit" type="submit" disabled={submitting}>{submitting ? "Publication en cours…" : "Publier mon offre"} <Icon name="arrow" size={17} /></button>
-            <p className="form-disclaimer">Les offres et candidatures sont conservées sur le serveur. Lorsqu'un candidat est retenu, son espace de suivi est actualisé et un e-mail est envoyé si SMTP est configuré.</p>
+            <p className="form-disclaimer">Les offres et candidatures sont conservées sur le serveur. Lorsqu'un candidat est retenu, son espace de suivi est actualisé.</p>
           </form>
         </div>
       </section>
