@@ -10,7 +10,6 @@ export default function RecruiterApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState("");
-  const [deliveryNotice, setDeliveryNotice] = useState("");
   const [messageDrafts, setMessageDrafts] = useState({});
 
   async function updateStatus(applicationId, status) {
@@ -20,7 +19,6 @@ export default function RecruiterApplicationsPage() {
       const message = messageDrafts[applicationId] ?? applications.find((application) => application.id === applicationId)?.recruiterMessage ?? "";
       const result = await request(`/api/auth/recruiter/applications/${applicationId}/status`, { method: "PATCH", body: { status, message } });
       setApplications((current) => current.map((application) => application.id === applicationId ? { ...application, status, recruiterMessage: result.recruiterMessage } : application));
-      setDeliveryNotice(result.emailNotice || (result.emailSent ? "Le message a été transmis par e-mail au candidat." : ""));
     } catch (statusError) {
       setError(statusError.message);
     } finally {
@@ -47,7 +45,6 @@ export default function RecruiterApplicationsPage() {
     <section className="applications-page page-wrap">
       <PageIntro eyebrow="ESPACE RECRUTEUR" title="Vos candidatures" highlight="en un seul endroit." description="Consultez les profils des candidats qui ont répondu à vos annonces." />
       {error && <p className="form-error" role="alert">{error}</p>}
-      {deliveryNotice && <p className="auth-info" role="status">{deliveryNotice}</p>}
       {loading ? <div className="loading-state">Chargement des candidatures…</div> : applications.length ? (
         <div className="applications-list">
           {applications.map((application) => (

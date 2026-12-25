@@ -198,7 +198,7 @@ export default function ProfilePage() {
       <section className="profile-summary-card">
         <div className="profile-summary-user">
           {user.photoPath ? <img src={user.photoPath} alt="" /> : <span>{user.fullName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span>}
-          <div><h1>{user.fullName}</h1><p>{user.role === "admin" ? "Administration SiaSia" : user.role === "employer" ? user.companyName : user.headline || "Intitulé professionnel non renseigné"}</p><small>{user.emailVerified ? "E-mail vérifié" : "E-mail non vérifié"} · {user.email}</small></div>
+          <div><h1>{user.fullName}</h1><p>{user.role === "admin" ? "Administration SiaSia" : user.role === "employer" ? user.companyName : user.headline || "Intitulé professionnel non renseigné"}</p><small>{user.email}</small></div>
         </div>
         <div className="profile-completion"><div><strong>Profil complété à {completion} %</strong><span>{completion < 100 ? "Prochaine étape : renseigner les champs manquants." : "Votre profil est complet."}</span></div><progress max="100" value={completion} /></div>
       </section>
@@ -219,7 +219,7 @@ export default function ProfilePage() {
             <div><strong>{user.fullName}</strong><p>Photo visible uniquement selon vos réglages de confidentialité.</p></div>
           </div>
           {photoMessage && <p className="auth-info" role="status">{photoMessage}</p>}
-          <p className="settings-account-email">{user.email} · {user.emailVerified ? "e-mail vérifié" : "e-mail non vérifié"}</p>
+          <p className="settings-account-email">{user.email}</p>
           <p className="settings-age-note">Compte réservé aux 18 ans et plus. Votre date de naissance n'est pas conservée.</p>
           <form id="profile-form" className="form-grid" onSubmit={saveProfile}>
             <label>Nom complet<input name="fullName" defaultValue={user.fullName} required maxLength={100} /></label>
@@ -289,7 +289,7 @@ export default function ProfilePage() {
           <section className="settings-card" data-profile-tab="securite">
             <span className="eyebrow"><i /> RÉCUPÉRATION</span>
             <h2>Codes de secours</h2>
-            <p className="settings-help">Si vous perdez l'accès à votre téléphone et à votre e-mail, un code inutilisé permet de réinitialiser votre mot de passe.</p>
+            <p className="settings-help">Si vous perdez l'accès à votre compte, un code inutilisé permet de réinitialiser votre mot de passe.</p>
             <form className="recovery-refresh-form" onSubmit={refreshRecoveryCodes}>
               <label>Confirmez votre mot de passe<input name="password" type="password" autoComplete="current-password" required maxLength={128} /></label>
               <button className="button button-outline" type="submit" disabled={saving}>Générer de nouveaux codes</button>

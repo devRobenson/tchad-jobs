@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import multer from "multer";
 import rateLimit from "express-rate-limit";
-import { appOrigin, appUrl, isProduction, mailIsConfigured, sendAccountEmail } from "./mailer.js";
+import { appOrigin, isProduction } from "./config.js";
 import { database } from "./database.js";
 import { notifyCompanyFollowers } from "./notifications.js";
 import {
@@ -40,10 +40,8 @@ const upload = multer({
 const SESSION_COOKIE = "tapsia_session";
 const CSRF_COOKIE = "tapsia_csrf";
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
-const VERIFY_TTL = 24 * 60 * 60 * 1000;
-const RESET_TTL = 30 * 60 * 1000;
-const GENERIC_RECOVERY_MESSAGE = "Si le compte existe, les instructions de récupération seront envoyées à son adresse e-mail.";
-const REGISTRATION_MESSAGE = "Si l'adresse peut être utilisée, un message de vérification va être envoyé.";
+const INVALID_RECOVERY_MESSAGE = "Adresse e-mail ou code de secours invalide.";
+const EXISTING_ACCOUNT_MESSAGE = "Un compte existe déjà avec cette adresse e-mail. Connectez-vous.";
 
 function rateLimiter(limit, windowMs) {
   return rateLimit({
@@ -99,7 +97,6 @@ function publicUser(user) {
   return {
     id: user.id,
     email: user.email,
-    emailVerified: Boolean(user.email_verified_at),
     fullName: user.full_name,
     phone: user.phone,
     role: user.is_admin ? "admin" : user.role,
@@ -162,42 +159,6 @@ function cleanText(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
-function emailConfigurationError(response) {
-  if (isProduction && (!mailIsConfigured || !process.env.APP_URL || !appOrigin)) {
-    response.status(503).json({ error: "Le service sécurisé d'e-mail n'est pas configuré. Contactez l'administrateur." });
-    return true;
-  }
-  return false;
-}
-
-function issueEmailToken(userId, purpose, lifetime) {
-  const token = createToken();
-  const now = new Date().toISOString();
-  database.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = ?").run(userId, purpose);
-  database.prepare(`
-    INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(hashToken(token), userId, purpose, expiresAtFromNow(lifetime), now);
-  return token;
-}
-
-async function deliverOrReturnDevelopmentLink({ email, token, purpose }) {
-  const path = purpose === "verify" ? "/verifier-email" : "/reinitialiser";
-  const url = `${appUrl}${path}?token=${encodeURIComponent(token)}`;
-  if (!mailIsConfigured) {
-    return isProduction ? "" : url;
-  }
-  const subject = purpose === "verify" ? "Confirmez votre adresse e-mail SiaSia" : "Réinitialisez votre mot de passe SiaSia";
-  const action = purpose === "verify" ? "confirmer votre adresse e-mail" : "choisir un nouveau mot de passe";
-  const expiration = purpose === "verify" ? "24 heures" : "30 minutes";
-  await sendAccountEmail({
-    to: email,
-    subject,
-    text: `Bonjour,\n\nPour ${action}, ouvrez ce lien :\n${url}\n\nCe lien expire dans ${expiration}. S'il ne s'agit pas de votre demande, ignorez ce message.`,
-  });
-  return "";
-}
-
 function codesForUser(userId, codes) {
   const insertCode = database.prepare("INSERT INTO recovery_codes (code_hash, user_id, created_at) VALUES (?, ?, ?)");
   const now = new Date().toISOString();
@@ -243,7 +204,7 @@ export function sessionMiddleware(request, response, next) {
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?
   `).get(hashToken(sessionToken));
-  if (!session || session.expires_at <= new Date().toISOString() || !session.email_verified_at) {
+  if (!session || session.expires_at <= new Date().toISOString()) {
     if (session) database.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").run(session.token_hash);
     clearAuthCookies(response);
     request.auth = null;
@@ -289,7 +250,6 @@ authRouter.get("/session", (request, response) => {
 });
 
 authRouter.post("/register", registrationLimiter, async (request, response) => {
-  if (emailConfigurationError(response)) return;
   const body = request.body || {};
   const fullName = cleanText(body.fullName, 100);
   const email = cleanText(body.email, 254).toLowerCase();
@@ -317,44 +277,31 @@ authRouter.post("/register", registrationLimiter, async (request, response) => {
   if (newPasswordError) return response.status(400).json({ error: newPasswordError });
 
   const existing = database.prepare("SELECT id FROM users WHERE email = ?").get(email);
-  if (existing) return response.status(202).json({ message: REGISTRATION_MESSAGE });
+  if (existing) return response.status(409).json({ error: EXISTING_ACCOUNT_MESSAGE });
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const passwordHash = await hashPassword(body.password);
-  const verificationToken = createToken();
   const recoveryCodes = createRecoveryCodes();
   database.exec("BEGIN IMMEDIATE");
   try {
     database.prepare(`
-      INSERT INTO users (id, email, password_hash, full_name, phone, role, adult_confirmed_at, company_name, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, email, passwordHash, fullName, phone, role, now, companyName, now, now);
-    database.prepare(`
-      INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at, created_at)
-      VALUES (?, ?, 'verify', ?, ?)
-    `).run(hashToken(verificationToken), id, expiresAtFromNow(VERIFY_TTL), now);
+      INSERT INTO users (id, email, password_hash, full_name, phone, role, adult_confirmed_at, email_verified_at, company_name, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, email, passwordHash, fullName, phone, role, now, now, companyName, now, now);
     codesForUser(id, recoveryCodes);
     database.exec("COMMIT");
   } catch (error) {
     database.exec("ROLLBACK");
     if (String(error.message).includes("UNIQUE constraint failed: users.email")) {
-      return response.status(202).json({ message: REGISTRATION_MESSAGE });
+      return response.status(409).json({ error: EXISTING_ACCOUNT_MESSAGE });
     }
     throw error;
   }
 
-  let devVerificationUrl = "";
-  try {
-    devVerificationUrl = await deliverOrReturnDevelopmentLink({ email, token: verificationToken, purpose: "verify" });
-  } catch {
-    return response.status(503).json({ error: "Le compte est créé, mais l'e-mail de vérification n'a pas pu être envoyé. Réessayez plus tard." });
-  }
-
   return response.status(201).json({
-    message: "Compte créé. Confirmez votre adresse e-mail avant de vous connecter.",
+    message: "Compte créé. Vous pouvez vous connecter.",
     recoveryCodes,
-    devVerificationUrl: devVerificationUrl || undefined,
   });
 });
 
@@ -368,103 +315,8 @@ authRouter.post("/login", loginLimiter, async (request, response) => {
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     return response.status(401).json({ error: "Adresse e-mail ou mot de passe incorrect." });
   }
-  if (!user.email_verified_at) {
-    return response.status(403).json({ error: "Confirmez votre adresse e-mail avant de vous connecter. Vous pouvez demander un nouvel e-mail de vérification." });
-  }
   const csrfToken = createSession(user.id, response);
   return response.json({ user: publicUser(user), csrfToken });
-});
-
-authRouter.post("/verify-email", async (request, response) => {
-  const token = cleanText(request.body?.token, 200);
-  if (!token) return response.status(400).json({ error: "Lien de vérification invalide ou expiré." });
-  const emailToken = database.prepare(`
-    SELECT token_hash, user_id FROM email_tokens
-    WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ?
-  `).get(hashToken(token), new Date().toISOString());
-  if (!emailToken) return response.status(400).json({ error: "Lien de vérification invalide ou expiré." });
-
-  const now = new Date().toISOString();
-  database.exec("BEGIN IMMEDIATE");
-  try {
-    database.prepare("UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ?").run(now, now, emailToken.user_id);
-    database.prepare("DELETE FROM email_tokens WHERE token_hash = ?").run(emailToken.token_hash);
-    database.exec("COMMIT");
-  } catch (error) {
-    database.exec("ROLLBACK");
-    throw error;
-  }
-  const user = database.prepare("SELECT * FROM users WHERE id = ?").get(emailToken.user_id);
-  const csrfToken = createSession(user.id, response);
-  return response.json({ message: "Adresse e-mail confirmée.", user: publicUser(user), csrfToken });
-});
-
-authRouter.post("/resend-verification", recoveryLimiter, async (request, response) => {
-  if (emailConfigurationError(response)) return;
-  const email = cleanText(request.body?.email, 254).toLowerCase();
-  const user = isValidEmail(email)
-    ? database.prepare("SELECT id, email, email_verified_at FROM users WHERE email = ?").get(email)
-    : null;
-  if (!user || user.email_verified_at) return response.json({ message: REGISTRATION_MESSAGE });
-
-  const token = issueEmailToken(user.id, "verify", VERIFY_TTL);
-  try {
-    const devVerificationUrl = await deliverOrReturnDevelopmentLink({ email: user.email, token, purpose: "verify" });
-    return response.json({
-      message: REGISTRATION_MESSAGE,
-      devVerificationUrl: devVerificationUrl || undefined,
-    });
-  } catch {
-    return response.status(503).json({ error: "L'e-mail de vérification n'a pas pu être envoyé. Réessayez plus tard." });
-  }
-});
-
-authRouter.post("/forgot-password", recoveryLimiter, async (request, response) => {
-  if (emailConfigurationError(response)) return;
-  const email = cleanText(request.body?.email, 254).toLowerCase();
-  const user = isValidEmail(email)
-    ? database.prepare("SELECT id, email, email_verified_at FROM users WHERE email = ?").get(email)
-    : null;
-  if (!user || !user.email_verified_at) return response.json({ message: GENERIC_RECOVERY_MESSAGE });
-
-  const token = issueEmailToken(user.id, "reset", RESET_TTL);
-  try {
-    const devResetUrl = await deliverOrReturnDevelopmentLink({ email: user.email, token, purpose: "reset" });
-    return response.json({
-      message: GENERIC_RECOVERY_MESSAGE,
-      devResetUrl: devResetUrl || undefined,
-    });
-  } catch {
-    return response.status(503).json({ error: "L'e-mail de récupération n'a pas pu être envoyé. Réessayez plus tard." });
-  }
-});
-
-authRouter.post("/reset-password", async (request, response) => {
-  const token = cleanText(request.body?.token, 200);
-  const password = request.body?.password;
-  const validationError = passwordError(password);
-  if (!token) return response.status(400).json({ error: "Lien de récupération invalide ou expiré." });
-  if (validationError) return response.status(400).json({ error: validationError });
-
-  const emailToken = database.prepare(`
-    SELECT token_hash, user_id FROM email_tokens
-    WHERE token_hash = ? AND purpose = 'reset' AND expires_at > ?
-  `).get(hashToken(token), new Date().toISOString());
-  if (!emailToken) return response.status(400).json({ error: "Lien de récupération invalide ou expiré." });
-
-  const newHash = await hashPassword(password);
-  database.exec("BEGIN IMMEDIATE");
-  try {
-    database.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").run(newHash, new Date().toISOString(), emailToken.user_id);
-    database.prepare("DELETE FROM email_tokens WHERE user_id = ?").run(emailToken.user_id);
-    database.prepare("DELETE FROM auth_sessions WHERE user_id = ?").run(emailToken.user_id);
-    database.exec("COMMIT");
-  } catch (error) {
-    database.exec("ROLLBACK");
-    throw error;
-  }
-  clearAuthCookies(response);
-  return response.json({ message: "Mot de passe modifié. Vous pouvez vous connecter avec votre nouveau mot de passe." });
 });
 
 authRouter.post("/recover-with-code", recoveryLimiter, async (request, response) => {
@@ -473,9 +325,9 @@ authRouter.post("/recover-with-code", recoveryLimiter, async (request, response)
   const password = request.body?.password;
   const validationError = passwordError(password);
   if (!isValidEmail(email) || code.length < 16 || validationError) {
-    return response.status(400).json({ error: validationError || GENERIC_RECOVERY_MESSAGE });
+    return response.status(400).json({ error: validationError || INVALID_RECOVERY_MESSAGE });
   }
-  const user = database.prepare("SELECT id FROM users WHERE email = ? AND email_verified_at IS NOT NULL").get(email);
+  const user = database.prepare("SELECT id FROM users WHERE email = ?").get(email);
   const recoveryCode = user
     ? database.prepare("SELECT code_hash FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL").get(user.id, hashToken(code))
     : null;
@@ -488,7 +340,6 @@ authRouter.post("/recover-with-code", recoveryLimiter, async (request, response)
   try {
     database.prepare("UPDATE recovery_codes SET used_at = ? WHERE code_hash = ? AND used_at IS NULL").run(new Date().toISOString(), recoveryCode.code_hash);
     database.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").run(newHash, new Date().toISOString(), user.id);
-    database.prepare("DELETE FROM email_tokens WHERE user_id = ?").run(user.id);
     database.prepare("DELETE FROM auth_sessions WHERE user_id = ?").run(user.id);
     database.exec("COMMIT");
   } catch (error) {
@@ -684,7 +535,7 @@ authRouter.post("/company/notes", requireAuth, requireCsrf, requireRole("employe
   return response.status(201).json(note);
 });
 
-authRouter.patch("/recruiter/applications/:applicationId/status", requireAuth, requireCsrf, requireRole("employer"), async (request, response) => {
+authRouter.patch("/recruiter/applications/:applicationId/status", requireAuth, requireCsrf, requireRole("employer"), (request, response) => {
   const status = cleanText(request.body?.status, 40);
   const submittedMessage = cleanText(request.body?.message, 1200);
   const recruiterMessage = status === "Retenue" && !submittedMessage
@@ -694,37 +545,15 @@ authRouter.patch("/recruiter/applications/:applicationId/status", requireAuth, r
     return response.status(400).json({ error: "Statut de candidature invalide." });
   }
   const application = database.prepare(`
-    SELECT a.id, a.status AS previousStatus, u.email AS candidateEmail, u.full_name AS candidateName, j.title AS jobTitle
+    SELECT a.id
     FROM applications a
     JOIN jobs j ON j.id = a.job_id
-    JOIN users u ON u.id = a.candidate_id
     WHERE a.id = ? AND j.owner_id = ?
   `).get(request.params.applicationId, request.auth.user.id);
   if (!application) return response.status(404).json({ error: "Candidature introuvable." });
   database.prepare("UPDATE applications SET status = ?, recruiter_message = ? WHERE id = ?")
     .run(status, recruiterMessage, application.id);
-  let emailSent = null;
-  let emailNotice = "";
-  if (status === "Retenue" && application.previousStatus !== "Retenue") {
-    if (mailIsConfigured) {
-      try {
-        await sendAccountEmail({
-          to: application.candidateEmail,
-          subject: `Bonne nouvelle — candidature retenue : ${application.jobTitle}`,
-          text: `Bonjour ${application.candidateName},\n\nVotre candidature pour « ${application.jobTitle} » a été retenue.\n\nMessage de l'entreprise : ${recruiterMessage || "Votre dossier a été accepté. L'entreprise vous contactera."}\n\nL'équipe SiaSia`,
-        });
-        emailSent = true;
-      } catch (error) {
-        console.error("Impossible d'envoyer le message de recrutement :", error);
-        emailSent = false;
-        emailNotice = "Le statut et le message sont enregistrés dans le suivi du candidat, mais l'e-mail n'a pas pu être envoyé.";
-      }
-    } else {
-      emailSent = false;
-      emailNotice = "Le statut et le message sont enregistrés dans le suivi du candidat. Le serveur e-mail n'est pas configuré.";
-    }
-  }
-  return response.json({ status, recruiterMessage, emailSent, emailNotice });
+  return response.json({ status, recruiterMessage });
 });
 
 authRouter.get("/recruiter/applications", requireAuth, (request, response) => {

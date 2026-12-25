@@ -11,7 +11,6 @@ const policies = {
       ["Données utilisées", "SiaSia traite les informations saisies lors de la création du compte, les compétences, les préférences, les offres sauvegardées et les candidatures afin de faire fonctionner le service."],
       ["Accès au profil", "Les coordonnées et le profil d'un candidat sont communiqués au recruteur propriétaire d'une offre uniquement lorsque le candidat postule à cette offre."],
       ["Conservation et contrôle", "Les informations sont conservées dans la base de données de l'installation SiaSia. Vous pouvez corriger votre profil ou supprimer votre compte depuis les paramètres. Les obligations légales locales et la politique de sauvegarde de l'hébergeur peuvent influer sur les copies de sauvegarde."],
-      ["Messagerie", "Les e-mails de compte et de recrutement sont envoyés par le serveur SMTP configuré par l'exploitant. Les identifiants de messagerie ne sont pas communiqués aux autres utilisateurs."],
     ],
   },
   conditions: {

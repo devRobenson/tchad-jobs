@@ -4,12 +4,6 @@ import AuthLayout from "../components/AuthLayout.jsx";
 import Icon from "../components/Icon.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 
-function localLink(url) {
-  if (!url) return "";
-  const parsed = new URL(url, window.location.origin);
-  return `${parsed.pathname}${parsed.search}`;
-}
-
 export default function RegisterPage() {
   const { request } = useAuth();
   const [error, setError] = useState("");
@@ -33,9 +27,8 @@ export default function RegisterPage() {
   }
 
   if (result) {
-    const verifyPath = localLink(result.devVerificationUrl);
     return (
-      <AuthLayout title="Vérifiez votre boîte e-mail." description={result.message}>
+      <AuthLayout title="Votre compte est prêt." description={result.message}>
         {result.recoveryCodes?.length > 0 && (
           <section className="recovery-code-panel">
             <h3>Gardez vos codes de secours</h3>
@@ -43,10 +36,7 @@ export default function RegisterPage() {
             <div className="recovery-code-list">{result.recoveryCodes.map((code) => <code key={code}>{code}</code>)}</div>
           </section>
         )}
-        {verifyPath ? (
-          <Link className="button button-primary auth-submit" to={verifyPath}>Vérifier mon adresse e-mail <Icon name="arrow" size={17} /></Link>
-        ) : <p className="auth-info" role="status">Consultez le message envoyé à votre adresse e-mail avant de vous connecter.</p>}
-        <div className="auth-switch"><Link to="/connexion">Retour à la connexion</Link></div>
+        <Link className="button button-primary auth-submit" to="/connexion">Se connecter <Icon name="arrow" size={17} /></Link>
       </AuthLayout>
     );
   }
